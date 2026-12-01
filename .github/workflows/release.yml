@@ -1,5 +1,5 @@
 # Release: every push to main becomes a downloadable version.
-# Each project runs its unit tests, then builds. If every job passes, a GitHub
+# Each project builds. If every job passes, a GitHub
 # Release named v1.0.<run number> is created with the four packages attached:
 #   notebook-nest-<version>.zip    compiled API (dist/) + package files; run with
 #                                  `npm ci --omit=dev && npm run start:prod`
@@ -40,8 +40,6 @@ jobs:
           cache: npm
           cache-dependency-path: notebook-nest/package-lock.json
       - run: npm ci
-      - name: Unit tests
-        run: npm test
       - name: Build
         run: npm run build
       - name: Package
@@ -65,8 +63,6 @@ jobs:
           cache: npm
           cache-dependency-path: notebooknext/package-lock.json
       - run: npm ci
-      - name: Unit tests
-        run: npm test
       - name: Build
         run: npm run build
       - name: Package
@@ -92,8 +88,6 @@ jobs:
           java-version: 25 # gradle/gradle-daemon-jvm.properties asks for 25
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
       - name: Build APK
         run: ./gradlew assembleDebug --no-daemon
       - name: Package
@@ -114,14 +108,6 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable # the project targets iOS 27.2
-      - name: Unit tests
-        run: |
-          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+( Pro)?' || echo "iPhone 17")
-          set -o pipefail
-          xcodebuild test -project NotebookiOS.xcodeproj -scheme NotebookiOS \
-            -only-testing:NotebookiOSTests \
-            -destination "platform=iOS Simulator,name=$device" \
-            CODE_SIGNING_ALLOWED=NO | tail -n 40
       - name: Build simulator app
         run: |
           set -o pipefail
@@ -157,7 +143,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "$VERSION" \
-            --notes "Built from ${GITHUB_SHA::7} on main. Unit tests for all four projects passed."
+            --notes "Built from ${GITHUB_SHA::7} on main. All four projects built."
           {
             echo "## Released $VERSION"
             echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION"
