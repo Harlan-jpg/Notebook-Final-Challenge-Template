@@ -6,8 +6,8 @@ activityCompose = "1.8.0"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
 
-firebaseBom = "34.0.0"
-googleServices = "4.4.3"
+firebaseBom = "35.2.0"
+googleServices = "4.6.0"
 okhttp = "5.1.0"
 coroutinesPlayServices = "1.10.2"
 
