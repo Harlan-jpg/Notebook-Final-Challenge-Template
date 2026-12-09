@@ -27,13 +27,32 @@ object NotebookApi {
     suspend fun getNote(user: FirebaseUser, id: String): Note =
         NoteJson.parseNote(send(user, "/notes/$id") { get() })
 
-    suspend fun createNote(user: FirebaseUser, title: String, content: String): Note {
-        val body = NoteJson.input(title, content).toRequestBody(jsonType)
+    suspend fun createNote(
+        user: FirebaseUser,
+        title: String,
+        content: String,
+        color: String,
+        pinned: Boolean,
+    ): Note {
+        val body = NoteJson.input(title, content, color, pinned).toRequestBody(jsonType)
         return NoteJson.parseNote(send(user, "/notes") { post(body) })
     }
 
-    suspend fun updateNote(user: FirebaseUser, id: String, title: String, content: String): Note {
-        val body = NoteJson.input(title, content).toRequestBody(jsonType)
+    suspend fun updateNote(
+        user: FirebaseUser,
+        id: String,
+        title: String,
+        content: String,
+        color: String,
+        pinned: Boolean,
+    ): Note {
+        val body = NoteJson.input(title, content, color, pinned).toRequestBody(jsonType)
+        return NoteJson.parseNote(send(user, "/notes/$id") { patch(body) })
+    }
+
+    /** Pins or unpins a note; only "pinned" is sent, so nothing else changes. */
+    suspend fun setPinned(user: FirebaseUser, id: String, pinned: Boolean): Note {
+        val body = NoteJson.input(pinned = pinned).toRequestBody(jsonType)
         return NoteJson.parseNote(send(user, "/notes/$id") { patch(body) })
     }
 

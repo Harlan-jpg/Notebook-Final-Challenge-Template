@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { DEFAULT_NOTE_COLOR, type NoteColor } from './note-colors.js';
 
 /** The shape every notes endpoint returns to the apps. */
 export interface NoteResponse {
@@ -6,6 +7,8 @@ export interface NoteResponse {
   ownerId: string;
   title: string;
   content: string;
+  color: NoteColor;
+  pinned: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,6 +19,8 @@ export interface StoredNote {
   ownerId: string;
   title: string;
   content?: string;
+  color?: NoteColor;
+  pinned?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +32,9 @@ export function toNoteResponse(note: StoredNote): NoteResponse {
     ownerId: note.ownerId,
     title: note.title,
     content: note.content ?? '',
+    // Notes saved during Step #3 have neither field: give them the defaults.
+    color: note.color ?? DEFAULT_NOTE_COLOR,
+    pinned: note.pinned ?? false,
     createdAt: new Date(note.createdAt).toISOString(),
     updatedAt: new Date(note.updatedAt).toISOString(),
   };

@@ -25,9 +25,46 @@ describe('NotesService', () => {
     expect(note.createdAt).toBe(note.updatedAt);
   });
 
-  it('defaults content to an empty string', async () => {
+  it('defaults content to empty, color to gray and pinned to false', async () => {
     const note = await service.create(ALICE, { title: 'Title only' });
     expect(note.content).toBe('');
+    expect(note.color).toBe('gray');
+    expect(note.pinned).toBe(false);
+  });
+
+  it('creates a note with a chosen color and pinned', async () => {
+    const note = await service.create(ALICE, { title: 'Sticky', color: 'yellow', pinned: true });
+    expect(note).toMatchObject({ color: 'yellow', pinned: true });
+  });
+
+  it('pins and unpins without touching other fields', async () => {
+    const created = await service.create(ALICE, { title: 'Keep', content: 'Me', color: 'blue' });
+
+    const pinned = await service.update(ALICE, created.id, { pinned: true });
+    expect(pinned).toMatchObject({ title: 'Keep', content: 'Me', color: 'blue', pinned: true });
+
+    const unpinned = await service.update(ALICE, created.id, { pinned: false });
+    expect(unpinned).toMatchObject({ title: 'Keep', content: 'Me', color: 'blue', pinned: false });
+  });
+
+  it('gives Step 3 notes without color/pinned the defaults', async () => {
+    const created = await service.create(ALICE, { title: 'Old note' });
+    const stored = model.notes[0] as Partial<(typeof model.notes)[number]>;
+    delete stored.color;
+    delete stored.pinned;
+
+    await expect(service.findOne(ALICE, created.id)).resolves.toMatchObject({
+      color: 'gray',
+      pinned: false,
+    });
+  });
+
+  it('stores and updates the color', async () => {
+    const created = await service.create(ALICE, { title: 'Sticky', color: 'yellow' });
+    expect(created.color).toBe('yellow');
+
+    const updated = await service.update(ALICE, created.id, { color: 'pink' });
+    expect(updated).toMatchObject({ title: 'Sticky', color: 'pink', pinned: false });
   });
 
   it("lists only the user's own notes, newest edit first", async () => {
@@ -61,6 +98,15 @@ describe('NotesService', () => {
 
     expect(updated).toMatchObject({ title: 'New', content: 'Keep me' });
     expect(updated.updatedAt > created.updatedAt).toBe(true);
+  });
+
+  it("will not pin another user's note", async () => {
+    const bobs = await service.create(BOB, { title: 'Private' });
+
+    await expect(service.update(ALICE, bobs.id, { pinned: true })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(model.notes[0].pinned).toBe(false);
   });
 
   it("will not update another user's note", async () => {

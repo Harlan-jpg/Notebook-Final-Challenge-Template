@@ -4,7 +4,15 @@ import Image from "next/image";
 import { signOut, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { firebaseAuth } from "@/lib/firebase";
-import { errorMessage, listNotes, sortByUpdated, type Note } from "@/lib/notes";
+import {
+  errorMessage,
+  listNotes,
+  searchNotes,
+  sortByUpdated,
+  splitPinned,
+  updateNote,
+  type Note,
+} from "@/lib/notes";
 import { NoteCard } from "./NoteCard";
 import { NoteEditor } from "./NoteEditor";
 import { Spinner } from "./RouteGuard";
@@ -18,6 +26,10 @@ export function NotesScreen({ user }: { user: User }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const [query, setQuery] = useState("");
+  // Notes whose pin is being saved, and the last pin error to show.
+  const [pinning, setPinning] = useState<Set<string>>(new Set());
+  const [pinError, setPinError] = useState<string | null>(null);
 
   // Bumped by "Try again" to run the effect below again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -50,6 +62,46 @@ export function NotesScreen({ user }: { user: User }) {
     setNotes((current) => current.filter((n) => n.id !== id));
   }
 
+  /** Pins or unpins straight from a card. The card moves section right away. */
+  async function togglePin(note: Note) {
+    const pinned = !note.pinned;
+    setPinError(null);
+    setPinning((ids) => new Set(ids).add(note.id));
+    setNotes((current) => current.map((n) => (n.id === note.id ? { ...n, pinned } : n)));
+    try {
+      handleSaved(await updateNote(user, note.id, { pinned }));
+    } catch (err) {
+      // Put the note back where it was and say why.
+      setNotes((current) => current.map((n) => (n.id === note.id ? { ...n, pinned: note.pinned } : n)));
+      setPinError(errorMessage(err));
+    } finally {
+      setPinning((ids) => {
+        const next = new Set(ids);
+        next.delete(note.id);
+        return next;
+      });
+    }
+  }
+
+  const searching = query.trim() !== "";
+  const matches = searchNotes(notes, query);
+  const { pinned, others } = splitPinned(matches);
+
+  const renderGrid = (list: Note[]) => (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] items-start gap-3.5">
+      {list.map((note) => (
+        <li key={note.id}>
+          <NoteCard
+            note={note}
+            onOpen={() => setEditing(note.id)}
+            onTogglePin={() => togglePin(note)}
+            pinBusy={pinning.has(note.id)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <div className="min-h-screen bg-zinc-100">
       <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white">
@@ -58,6 +110,11 @@ export function NotesScreen({ user }: { user: User }) {
             <Image src="/pocket-notebook-logo.svg" alt="" width={30} height={30} className="shrink-0" />
             <h1 className="truncate text-lg font-bold text-zinc-900 sm:text-xl">Pocket Notebook</h1>
           </div>
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            className="mx-2 hidden max-w-md flex-1 md:flex"
+          />
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             <button
               type="button"
@@ -79,7 +136,14 @@ export function NotesScreen({ user }: { user: User }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
-        <h2 className="mb-4 text-sm font-semibold tracking-wider text-zinc-500 uppercase">Notes</h2>
+        {/* On narrow screens the search field sits here instead of the header. */}
+        <SearchField value={query} onChange={setQuery} className="mb-6 flex md:hidden" />
+
+        {pinError && (
+          <p role="alert" className="mb-4 text-sm text-red-600">
+            {pinError}
+          </p>
+        )}
 
         {loading ? (
           <div className="flex justify-center py-20 text-brand">
@@ -109,14 +173,44 @@ export function NotesScreen({ user }: { user: User }) {
               New note
             </button>
           </div>
+        ) : searching && matches.length === 0 ? (
+          <div className="rounded-xl border-2 border-dashed border-zinc-300 px-6 py-16 text-center">
+            <p className="text-lg font-semibold text-zinc-900">No matching notes</p>
+            <p className="mt-1 break-words text-zinc-600">
+              Nothing in your notes matches &ldquo;{query.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="mt-5 rounded-lg px-5 py-2.5 font-semibold text-brand hover:underline"
+            >
+              Clear search
+            </button>
+          </div>
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] items-start gap-3.5">
-            {notes.map((note) => (
-              <li key={note.id}>
-                <NoteCard note={note} onOpen={() => setEditing(note.id)} />
-              </li>
-            ))}
-          </ul>
+          <>
+            {searching && (
+              <p aria-live="polite" className="mb-4 text-sm text-zinc-600">
+                {matches.length} matching {matches.length === 1 ? "note" : "notes"}
+              </p>
+            )}
+            {pinned.length > 0 && (
+              <section aria-labelledby="pinned-heading" className="mb-8">
+                <h2 id="pinned-heading" className="mb-4 text-sm font-semibold tracking-wider text-zinc-500 uppercase">
+                  Pinned
+                </h2>
+                {renderGrid(pinned)}
+              </section>
+            )}
+            {others.length > 0 && (
+              <section aria-labelledby="notes-heading">
+                <h2 id="notes-heading" className="mb-4 text-sm font-semibold tracking-wider text-zinc-500 uppercase">
+                  Notes
+                </h2>
+                {renderGrid(others)}
+              </section>
+            )}
+          </>
         )}
       </main>
 
@@ -131,6 +225,36 @@ export function NotesScreen({ user }: { user: User }) {
           onDeleted={handleDeleted}
         />
       )}
+    </div>
+  );
+}
+
+/** Search box for the notes screen; filtering happens as the user types. */
+function SearchField({
+  value,
+  onChange,
+  className = "",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${className}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-zinc-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search notes"
+        aria-label="Search notes"
+        className="w-full bg-transparent py-2.5 text-zinc-900 placeholder:text-zinc-500 focus:outline-none"
+      />
     </div>
   );
 }

@@ -102,7 +102,28 @@ describe('Notes API', () => {
         .set(alice)
         .send({ content: 'Updated' })
         .expect(200);
-      expect(res.body).toMatchObject({ title: 'Hello', content: 'Updated' });
+      expect(res.body).toMatchObject({ title: 'Hello', content: 'Updated', color: 'gray', pinned: false });
+
+      const recolored = await request(app.getHttpServer())
+        .patch(`/notes/${note.id}`)
+        .set(alice)
+        .send({ color: 'green' })
+        .expect(200);
+      expect(recolored.body).toMatchObject({ title: 'Hello', content: 'Updated', color: 'green' });
+    });
+
+    it('pins and unpins a note: 200, other fields kept', async () => {
+      const { body: note } = await createNote(alice, { title: 'Pin me', content: 'Body', color: 'pink' });
+      const server = app.getHttpServer();
+
+      const pinned = await request(server).patch(`/notes/${note.id}`).set(alice).send({ pinned: true }).expect(200);
+      expect(pinned.body).toMatchObject({ title: 'Pin me', content: 'Body', color: 'pink', pinned: true });
+
+      const list = await request(server).get('/notes').set(alice).expect(200);
+      expect(list.body[0]).toMatchObject({ id: note.id, color: 'pink', pinned: true });
+
+      const unpinned = await request(server).patch(`/notes/${note.id}`).set(alice).send({ pinned: false }).expect(200);
+      expect(unpinned.body.pinned).toBe(false);
     });
 
     it('deletes a note: 204, then 404', async () => {
@@ -135,6 +156,45 @@ describe('Notes API', () => {
         .expect(400);
     });
 
+    it('creates a note with a color: 201', async () => {
+      const res = await createNote(alice, { title: 'Yellow', color: 'yellow' }).expect(201);
+      expect(res.body).toMatchObject({ color: 'yellow', pinned: false });
+    });
+
+    it('rejects a pinned value that is not a boolean with 400', async () => {
+      await createNote(alice, { title: 'Bad pin', pinned: 'yes' }).expect(400);
+      const { body: note } = await createNote();
+      for (const pinned of ['true', 1, null]) {
+        await request(app.getHttpServer())
+          .patch(`/notes/${note.id}`)
+          .set(alice)
+          .send({ pinned })
+          .expect(400);
+      }
+    });
+
+    it('rejects null for any field with 400', async () => {
+      const { body: note } = await createNote();
+      for (const field of ['title', 'content', 'color', 'pinned']) {
+        await request(app.getHttpServer())
+          .patch(`/notes/${note.id}`)
+          .set(alice)
+          .send({ [field]: null })
+          .expect(400);
+      }
+    });
+
+    it('rejects an unknown color with 400', async () => {
+      await createNote(alice, { title: 'Rainbow', color: 'purple' }).expect(400);
+      await createNote(alice, { title: 'Old white', color: 'white' }).expect(400);
+      const { body: note } = await createNote();
+      await request(app.getHttpServer())
+        .patch(`/notes/${note.id}`)
+        .set(alice)
+        .send({ color: 'neon' })
+        .expect(400);
+    });
+
     it('rejects an ownerId in the body with 400', async () => {
       await createNote(alice, { title: 'Sneaky', ownerId: 'uid-bob' }).expect(400);
     });
@@ -153,6 +213,8 @@ describe('Notes API', () => {
 
       await request(server).get(`/notes/${bobsNote.id}`).set(alice).expect(404);
       await request(server).patch(`/notes/${bobsNote.id}`).set(alice).send({ title: 'Mine now' }).expect(404);
+      await request(server).patch(`/notes/${bobsNote.id}`).set(alice).send({ pinned: true }).expect(404);
+      await request(server).patch(`/notes/${bobsNote.id}`).set(alice).send({ color: 'pink' }).expect(404);
       await request(server).delete(`/notes/${bobsNote.id}`).set(alice).expect(404);
 
       const res = await request(server).get(`/notes/${bobsNote.id}`).set(bob).expect(200);

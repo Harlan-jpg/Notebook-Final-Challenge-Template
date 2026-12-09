@@ -25,7 +25,8 @@ import { NotesService } from './notes.service.js';
  *   POST   /notes       create a note             201
  *   GET    /notes       list the user's notes     200
  *   GET    /notes/:id   get one note              200
- *   PATCH  /notes/:id   update title/content      200
+ *   PATCH  /notes/:id   update any of title, content, color, pinned  200
+ *                       (pin/unpin: PATCH { "pinned": true | false })
  *   DELETE /notes/:id   delete a note             204
  */
 @Controller('notes')

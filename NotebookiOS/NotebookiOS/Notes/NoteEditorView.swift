@@ -12,6 +12,8 @@ struct NoteEditorView: View {
     @State private var note: Note?
     @State private var title = ""
     @State private var content = ""
+    @State private var color = Note.defaultColor
+    @State private var pinned = false
     @State private var loading: Bool
     @State private var loadError: String?
     @State private var error: String?
@@ -31,7 +33,9 @@ struct NoteEditorView: View {
     private var busy: Bool { saving || deleting }
 
     private var canSave: Bool {
-        let changed = note.map { title != $0.title || content != $0.content } ?? true
+        let changed = note.map {
+            title != $0.title || content != $0.content || color != $0.colorName || pinned != $0.isPinned
+        } ?? true
         return !title.trimmingCharacters(in: .whitespaces).isEmpty
             && changed && !busy && !loading && loadError == nil
     }
@@ -49,7 +53,9 @@ struct NoteEditorView: View {
                 editor
             }
         }
-        .background(Color(.systemBackground))
+        // The editor takes on the note's colour, and changes as a new one is picked.
+        .background(NoteColor.background(for: color).ignoresSafeArea())
+        .animation(.easeInOut(duration: 0.2), value: color)
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -107,6 +113,29 @@ struct NoteEditorView: View {
             .padding(.top, 8)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) { settingsPanel }
+    }
+
+    /// Colour and pin settings in a panel at the bottom, as in the design.
+    private var settingsPanel: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Color")
+                Spacer()
+                NoteColorPicker(selection: $color)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            Divider().padding(.leading, 16)
+            Toggle("Pinned", isOn: $pinned)
+                .tint(Color.brand)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+        }
+        .disabled(busy)
+        .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
 
     private func load() async {
@@ -120,6 +149,8 @@ struct NoteEditorView: View {
             note = loaded
             title = loaded.title
             content = loaded.content
+            color = loaded.colorName
+            pinned = loaded.isPinned
         } catch {
             loadError = error.userMessage
         }
@@ -133,9 +164,11 @@ struct NoteEditorView: View {
         do {
             let saved: Note
             if let note {
-                saved = try await NotebookAPI.updateNote(user: user, id: note.id, title: trimmed, content: content)
+                saved = try await NotebookAPI.updateNote(
+                    user: user, id: note.id, title: trimmed, content: content, color: color, pinned: pinned)
             } else {
-                saved = try await NotebookAPI.createNote(user: user, title: trimmed, content: content)
+                saved = try await NotebookAPI.createNote(
+                    user: user, title: trimmed, content: content, color: color, pinned: pinned)
             }
             store.saved(saved)
             dismiss()

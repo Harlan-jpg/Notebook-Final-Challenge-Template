@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
+import { DEFAULT_NOTE_COLOR, NOTE_COLORS, type NoteColor } from './note-colors.js';
 
 /**
  * A note stored in MongoDB (collection: "notes").
@@ -19,6 +20,14 @@ export class Note {
 
   @Prop({ type: String, default: '', maxlength: 20000 })
   content: string;
+
+  /** Sticky-note colour; one of NOTE_COLORS. */
+  @Prop({ type: String, enum: NOTE_COLORS, default: DEFAULT_NOTE_COLOR })
+  color: NoteColor;
+
+  /** Pinned notes are shown in their own section above the others. */
+  @Prop({ type: Boolean, default: false })
+  pinned: boolean;
 
   createdAt: Date;
   updatedAt: Date;

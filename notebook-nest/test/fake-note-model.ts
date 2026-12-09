@@ -7,6 +7,8 @@ interface FakeNote {
   ownerId: string;
   title: string;
   content: string;
+  color: string;
+  pinned: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,7 +35,7 @@ export function createFakeNoteModel() {
 
   return {
     notes,
-    async create(data: { ownerId: string; title: string; content: string }) {
+    async create(data: { ownerId: string; title: string; content: string; color: string; pinned: boolean }) {
       const now = tick();
       const note: FakeNote = {
         _id: (nextId++).toString(16).padStart(24, '0'),

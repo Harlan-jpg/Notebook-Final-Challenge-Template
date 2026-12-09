@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,22 +43,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import edu.fhnw.notebookandroid.R
 import edu.fhnw.notebookandroid.api.Note
+import edu.fhnw.notebookandroid.api.search
 import edu.fhnw.notebookandroid.auth.BrandBlue
 import edu.fhnw.notebookandroid.auth.ScreenBackground
 
 private val TextPrimary = Color(0xFF111827)
 private val TextSecondary = Color(0xFF6B7280)
+private val SearchBackground = Color(0xFFE5E7EB)
 
 /**
  * The main Pocket Notebook screen. It only displays what it is given; the
- * caller (HomeScreen) loads the notes and handles the button actions.
+ * caller (HomeScreen) loads the notes and handles the actions.
  *
  * @param notes null until the first load finishes.
+ * @param pinning ids of notes whose pin is being saved.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,9 +70,13 @@ fun NotesScreen(
     notes: List<Note>?,
     error: String?,
     refreshing: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    pinning: Set<String>,
     onRefresh: () -> Unit,
     onNewNote: () -> Unit,
     onOpenNote: (Note) -> Unit,
+    onTogglePin: (Note) -> Unit,
     onLogOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +113,11 @@ fun NotesScreen(
             color = TextPrimary,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        SearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
 
         when {
             // First load: nothing to show yet.
@@ -117,13 +133,13 @@ fun NotesScreen(
             )
 
             else -> Column {
-                // A refresh failed: keep showing the notes we have, plus the error.
+                // A refresh or pin failed: keep showing the notes, plus the error.
                 if (error != null) {
                     Text(
                         error,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
                 PullToRefreshBox(
@@ -131,8 +147,9 @@ fun NotesScreen(
                     onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (notes.isEmpty()) {
-                        Message(
+                    val matches = notes.search(query)
+                    when {
+                        notes.isEmpty() -> Message(
                             title = "No notes yet",
                             body = "Create your first note to get started.",
                             buttonLabel = "New note",
@@ -140,19 +157,41 @@ fun NotesScreen(
                             // Scrollable so pull-to-refresh also works when empty.
                             modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
-                    } else {
-                        // Adaptive columns: 2 on a phone, more on wider screens.
-                        // Cards in a row line up at the top; each keeps its own height.
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(150.dp),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Notes") }
-                            items(notes, key = { it.id }) { note ->
-                                NoteCard(note, onClick = { onOpenNote(note) })
+
+                        matches.isEmpty() -> Message(
+                            title = "No matching notes",
+                            body = "Nothing in your notes matches “${query.trim()}”.",
+                            buttonLabel = "Clear search",
+                            onButton = { onQueryChange("") },
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+
+                        else -> {
+                            // Each match stays in its own section.
+                            val pinned = matches.filter { it.pinned }
+                            val others = matches.filter { !it.pinned }
+                            // Adaptive columns: 2 on a phone, more on wider screens.
+                            // Cards in a row line up at the top; each keeps its own height.
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(150.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                if (query.isNotBlank()) {
+                                    item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
+                                        val count = matches.size
+                                        Text(
+                                            "$count matching ${if (count == 1) "note" else "notes"}",
+                                            color = TextSecondary,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
+                                }
+                                // The Pinned section is left out when nothing is pinned.
+                                noteSection("Pinned", pinned, pinning, onOpenNote, onTogglePin)
+                                noteSection("Notes", others, pinning, onOpenNote, onTogglePin)
                             }
                         }
                     }
@@ -160,6 +199,59 @@ fun NotesScreen(
             }
         }
     }
+}
+
+/** A heading and its cards, or nothing at all when [notes] is empty. */
+private fun LazyGridScope.noteSection(
+    title: String,
+    notes: List<Note>,
+    pinning: Set<String>,
+    onOpenNote: (Note) -> Unit,
+    onTogglePin: (Note) -> Unit,
+) {
+    if (notes.isEmpty()) return
+    item(key = "header-$title", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title) }
+    items(notes, key = { it.id }) { note ->
+        NoteCard(
+            note = note,
+            onClick = { onOpenNote(note) },
+            onTogglePin = { onTogglePin(note) },
+            pinEnabled = note.id !in pinning,
+        )
+    }
+}
+
+/** Rounded search box; filtering happens as the user types. */
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    TextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text("Search", color = TextSecondary) },
+        leadingIcon = {
+            Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = TextSecondary)
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear search", tint = TextSecondary)
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = SearchBackground,
+            unfocusedContainerColor = SearchBackground,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedTextColor = TextPrimary,
+            unfocusedTextColor = TextPrimary,
+            cursorColor = BrandBlue,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** Small grey uppercase heading above a group of notes. */

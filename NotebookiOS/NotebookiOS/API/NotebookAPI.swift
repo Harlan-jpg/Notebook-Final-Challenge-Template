@@ -22,13 +22,25 @@ enum NotebookAPI {
         try await decode(send(user, path: "notes/\(id)"))
     }
 
-    static func createNote(user: User, title: String, content: String) async throws -> Note {
-        let body = try JSONEncoder().encode(NoteInput(title: title, content: content))
+    static func createNote(
+        user: User, title: String, content: String, color: String, pinned: Bool
+    ) async throws -> Note {
+        let body = try JSONEncoder().encode(
+            NoteInput(title: title, content: content, color: color, pinned: pinned))
         return try await decode(send(user, path: "notes", method: "POST", body: body))
     }
 
-    static func updateNote(user: User, id: String, title: String, content: String) async throws -> Note {
-        let body = try JSONEncoder().encode(NoteInput(title: title, content: content))
+    static func updateNote(
+        user: User, id: String, title: String, content: String, color: String, pinned: Bool
+    ) async throws -> Note {
+        let body = try JSONEncoder().encode(
+            NoteInput(title: title, content: content, color: color, pinned: pinned))
+        return try await decode(send(user, path: "notes/\(id)", method: "PATCH", body: body))
+    }
+
+    /// Pins or unpins a note; only "pinned" is sent, so nothing else changes.
+    static func setPinned(user: User, id: String, pinned: Bool) async throws -> Note {
+        let body = try JSONEncoder().encode(PinInput(pinned: pinned))
         return try await decode(send(user, path: "notes/\(id)", method: "PATCH", body: body))
     }
 

@@ -1,7 +1,10 @@
 package edu.fhnw.notebookandroid.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,18 +12,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -35,13 +44,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseUser
 import edu.fhnw.notebookandroid.R
+import edu.fhnw.notebookandroid.api.DEFAULT_NOTE_COLOR
 import edu.fhnw.notebookandroid.api.Note
 import edu.fhnw.notebookandroid.api.NotebookApi
 import edu.fhnw.notebookandroid.api.userMessage
@@ -49,8 +64,9 @@ import edu.fhnw.notebookandroid.auth.BrandBlue
 import kotlinx.coroutines.launch
 
 private val TextPrimary = Color(0xFF111827)
-private val Placeholder = Color(0xFF9CA3AF)
-private val ChipGrey = Color(0xFFF3F4F6)
+private val Placeholder = Color(0xFF6B7280)
+// Translucent so the buttons sit nicely on any note colour.
+private val ChipGrey = Color(0x0F000000)
 private val DeleteRed = Color(0xFFDC2626)
 
 /**
@@ -69,6 +85,8 @@ fun NoteEditorScreen(
     var note by remember { mutableStateOf<Note?>(null) }
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf(DEFAULT_NOTE_COLOR) }
+    var pinned by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(noteId != null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -85,6 +103,8 @@ fun NoteEditorScreen(
             note = loaded
             title = loaded.title
             content = loaded.content
+            color = loaded.color
+            pinned = loaded.pinned
         } catch (e: Exception) {
             loadError = e.userMessage()
         } finally {
@@ -94,7 +114,11 @@ fun NoteEditorScreen(
 
     val busy = saving || deleting
     val current = note
-    val changed = current == null || title != current.title || content != current.content
+    val changed = current == null ||
+        title != current.title ||
+        content != current.content ||
+        color != current.color ||
+        pinned != current.pinned
     val canSave = title.isNotBlank() && changed && !busy && !loading && loadError == null
 
     BackHandler(enabled = !busy) { onClose() }
@@ -105,9 +129,9 @@ fun NoteEditorScreen(
         scope.launch {
             try {
                 val saved = if (current == null) {
-                    NotebookApi.createNote(user, title.trim(), content)
+                    NotebookApi.createNote(user, title.trim(), content, color, pinned)
                 } else {
-                    NotebookApi.updateNote(user, current.id, title.trim(), content)
+                    NotebookApi.updateNote(user, current.id, title.trim(), content, color, pinned)
                 }
                 onSaved(saved)
                 onClose()
@@ -135,7 +159,10 @@ fun NoteEditorScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().background(Color.White).imePadding()) {
+    // The editor takes on the note's colour, and changes as a new one is picked.
+    val background by animateColorAsState(noteBackground(color), label = "note background")
+
+    Column(modifier.fillMaxSize().background(background).imePadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -203,6 +230,14 @@ fun NoteEditorScreen(
                     colors = editorFieldColors(),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
+                // Colour and pin settings, in a panel at the bottom as in the design.
+                NoteSettingsPanel(
+                    color = color,
+                    onColorChange = { color = it },
+                    pinned = pinned,
+                    onPinnedChange = { pinned = it },
+                    enabled = !busy,
+                )
             }
         }
     }
@@ -224,6 +259,74 @@ fun NoteEditorScreen(
             },
             containerColor = Color.White,
         )
+    }
+}
+
+/** Rounded panel with the "Color" swatches and the "Pinned" switch. */
+@Composable
+private fun NoteSettingsPanel(
+    color: String,
+    onColorChange: (String) -> Unit,
+    pinned: Boolean,
+    onPinnedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+) {
+    Surface(
+        color = Color.White.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text("Color", color = TextPrimary, modifier = Modifier.weight(1f))
+                ColorPicker(selected = color, enabled = enabled, onSelect = onColorChange)
+            }
+            HorizontalDivider(color = Color(0x14000000), modifier = Modifier.padding(start = 16.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Text("Pinned", color = TextPrimary, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = pinned,
+                    onCheckedChange = onPinnedChange,
+                    enabled = enabled,
+                    colors = SwitchDefaults.colors(checkedTrackColor = BrandBlue),
+                )
+            }
+        }
+    }
+}
+
+/** Round swatches for the five note colours; the chosen one has a dark ring. */
+@Composable
+private fun ColorPicker(selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        NoteColors.forEach { option ->
+            val isSelected = option.name == selected
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(option.background)
+                    .border(
+                        width = if (isSelected) 2.5.dp else 1.dp,
+                        color = if (isSelected) TextPrimary else Color(0x26000000),
+                        shape = CircleShape,
+                    )
+                    .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(option.name) }
+                    .semantics {
+                        contentDescription = option.label
+                        this.selected = isSelected
+                    },
+            )
+        }
     }
 }
 
