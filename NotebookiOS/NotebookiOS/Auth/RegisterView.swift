@@ -10,18 +10,21 @@ struct RegisterView: View {
     @State private var loading = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            AuthHeader(title: "Create account")
-            EmailField(text: $email)
-            PasswordField(title: "Password", text: $password, contentType: .newPassword)
-            PasswordField(title: "Confirm password", text: $confirm, contentType: .newPassword)
+        VStack(spacing: 16) {
+            AuthHeader(title: "Create account", subtitle: "Create an account to save your notes.")
+            FieldGroup {
+                EmailField(text: $email)
+                FieldDivider()
+                PasswordField(title: "Password", text: $password, contentType: .newPassword)
+                FieldDivider()
+                PasswordField(title: "Confirm password", text: $confirm, contentType: .newPassword)
+            }
             ErrorText(message: error)
             PrimaryButton(title: "Create account", loading: loading, action: register)
-            Button("Already have an account? Back to log in", action: onBackToLogin)
+            LinkButton(title: "Back to log in", action: onBackToLogin)
                 .disabled(loading)
-                .padding(.top, 8)
         }
-        .padding(24)
+        .modifier(AuthBackground())
     }
 
     private func validate() -> String? {

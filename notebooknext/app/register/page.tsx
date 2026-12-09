@@ -3,7 +3,7 @@
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import Link from "next/link";
 import { useState } from "react";
-import { AuthCard } from "@/components/AuthCard";
+import { AuthCard, inputClass, linkClass, primaryButtonClass } from "@/components/AuthCard";
 import { PasswordField } from "@/components/PasswordField";
 import { RouteGuard, Spinner } from "@/components/RouteGuard";
 import { authErrorMessage } from "@/lib/auth-errors";
@@ -45,10 +45,21 @@ export default function RegisterPage() {
 
   return (
     <RouteGuard require="signed-out">
-      <AuthCard title="Create account">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      <AuthCard
+        title="Create account"
+        subtitle="Create an account to save your notes."
+        footer={
+          <>
+            Already have an account?{" "}
+            <Link href="/login" className={linkClass}>
+              Back to log in
+            </Link>
+          </>
+        }
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
+            <label htmlFor="email" className="mb-2 block text-sm font-semibold text-zinc-800">
               Email
             </label>
             <input
@@ -58,7 +69,7 @@ export default function RegisterPage() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               required
-              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className={inputClass}
             />
           </div>
           <PasswordField
@@ -83,18 +94,12 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2 font-medium text-white disabled:opacity-50"
+            className={primaryButtonClass}
           >
             {submitting && <Spinner className="h-4 w-4" />}
             {submitting ? "Creating account…" : "Create account"}
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-zinc-600">
-          Already have an account?{" "}
-          <Link href="/login" className="font-medium text-zinc-900 underline">
-            Back to log in
-          </Link>
-        </p>
       </AuthCard>
     </RouteGuard>
   );

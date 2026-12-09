@@ -9,32 +9,33 @@ struct LoginView: View {
     @State private var loading = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            AuthHeader(title: "Log in")
-            EmailField(text: $email)
-            PasswordField(title: "Password", text: $password)
+        VStack(spacing: 16) {
+            AuthHeader(title: "Pocket Notebook", subtitle: "Log in to see your notes.")
+            FieldGroup {
+                EmailField(text: $email)
+                FieldDivider()
+                PasswordField(title: "Password", text: $password)
+            }
             ErrorText(message: error)
-            PrimaryButton(
-                title: "Log in",
-                loading: loading,
-                disabled: email.isEmpty || password.isEmpty,
-                action: logIn
-            )
-            Button("Don't have an account? Create one", action: onCreateAccount)
+            PrimaryButton(title: "Log in", loading: loading, action: logIn)
+            LinkButton(title: "Create account", action: onCreateAccount)
                 .disabled(loading)
-                .padding(.top, 8)
         }
-        .padding(24)
+        .modifier(AuthBackground())
     }
 
     private func logIn() {
+        let trimmed = email.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, !password.isEmpty else {
+            error = "Enter your email and password."
+            return
+        }
         error = nil
         loading = true
         Task {
             do {
                 // On success AuthSession updates and ContentView shows Home.
-                try await session.signIn(
-                    email: email.trimmingCharacters(in: .whitespaces), password: password)
+                try await session.signIn(email: trimmed, password: password)
             } catch {
                 self.error = authErrorMessage(error)
                 loading = false

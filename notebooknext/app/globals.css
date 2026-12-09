@@ -2,4 +2,7 @@
 
 @theme inline {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Pocket Notebook brand (docs-assets/Images/pocket-notebook-logo.svg) */
+  --color-brand: #3b4bd8;
+  --color-brand-dark: #2f3cb0;
 }

@@ -3,8 +3,6 @@ package edu.fhnw.notebookandroid.auth
 import android.util.Patterns
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +31,20 @@ fun RegisterScreen(onBackToLogin: () -> Unit, modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AuthScaffold(title = "Create account", modifier = modifier) {
-        EmailField(email, { email = it }, enabled = !loading)
-        Spacer(Modifier.height(12.dp))
-        PasswordField("Password", password, { password = it }, enabled = !loading)
-        Spacer(Modifier.height(12.dp))
-        PasswordField("Confirm password", confirm, { confirm = it }, enabled = !loading)
+    AuthScaffold(
+        title = "Create account",
+        subtitle = "Create an account to save your notes.",
+        modifier = modifier,
+    ) {
+        FieldGroup {
+            EmailField(email, { email = it }, enabled = !loading)
+            FieldDivider()
+            PasswordField("Password", password, { password = it }, enabled = !loading)
+            FieldDivider()
+            PasswordField("Confirm password", confirm, { confirm = it }, enabled = !loading)
+        }
         ErrorText(error)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(20.dp))
         PrimaryButton("Create account", loading) {
             error = validate(email, password, confirm)
             if (error != null) return@PrimaryButton
@@ -56,8 +60,7 @@ fun RegisterScreen(onBackToLogin: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
-        TextButton(onClick = onBackToLogin, enabled = !loading) {
-            Text("Already have an account? Back to log in")
-        }
+        Spacer(Modifier.height(8.dp))
+        LinkButton("Back to log in", enabled = !loading, onClick = onBackToLogin)
     }
 }

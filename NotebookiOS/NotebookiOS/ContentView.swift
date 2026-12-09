@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseAuth
 
 /// Shows Home when signed in, otherwise Login/Register. Firebase keeps the
 /// session in the keychain, so a signed-in user stays signed in after relaunch.

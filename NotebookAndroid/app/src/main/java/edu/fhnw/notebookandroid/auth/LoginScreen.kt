@@ -2,8 +2,6 @@ package edu.fhnw.notebookandroid.auth
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,13 +22,23 @@ fun LoginScreen(onCreateAccount: () -> Unit, modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AuthScaffold(title = "Log in", modifier = modifier) {
-        EmailField(email, { email = it }, enabled = !loading)
-        Spacer(Modifier.height(12.dp))
-        PasswordField("Password", password, { password = it }, enabled = !loading)
+    AuthScaffold(
+        title = "Pocket Notebook",
+        subtitle = "Log in to see your notes.",
+        modifier = modifier,
+    ) {
+        FieldGroup {
+            EmailField(email, { email = it }, enabled = !loading)
+            FieldDivider()
+            PasswordField("Password", password, { password = it }, enabled = !loading)
+        }
         ErrorText(error)
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton("Log in", loading, enabled = email.isNotBlank() && password.isNotEmpty()) {
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton("Log in", loading) {
+            if (email.isBlank() || password.isEmpty()) {
+                error = "Enter your email and password."
+                return@PrimaryButton
+            }
             error = null
             loading = true
             scope.launch {
@@ -44,8 +52,7 @@ fun LoginScreen(onCreateAccount: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
-        TextButton(onClick = onCreateAccount, enabled = !loading) {
-            Text("Don't have an account? Create one")
-        }
+        Spacer(Modifier.height(8.dp))
+        LinkButton("Create account", enabled = !loading, onClick = onCreateAccount)
     }
 }

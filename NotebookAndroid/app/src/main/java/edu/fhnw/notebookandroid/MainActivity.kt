@@ -18,6 +18,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import edu.fhnw.notebookandroid.auth.LoginScreen
 import edu.fhnw.notebookandroid.auth.RegisterScreen
+import edu.fhnw.notebookandroid.auth.ScreenBackground
 import edu.fhnw.notebookandroid.ui.theme.NotebookAndroidTheme
 
 class MainActivity : ComponentActivity() {
@@ -26,7 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             NotebookAndroidTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = ScreenBackground) { innerPadding ->
                     NotebookApp(Modifier.padding(innerPadding))
                 }
             }

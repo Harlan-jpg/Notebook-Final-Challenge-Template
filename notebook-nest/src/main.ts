@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-
+import { configureApp } from './app.setup.js';
 
 try {
   process.loadEnvFile();
@@ -10,11 +10,7 @@ try {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors({
-    origin: (process.env.CORS_ORIGINS ?? 'http://localhost:3001')
-      .split(',')
-      .map((origin) => origin.trim()),
-  });
+  configureApp(app);
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { inputClass } from "./AuthCard";
 
 export function PasswordField({
   id,
@@ -18,7 +19,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false);
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-zinc-700">
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold text-zinc-800">
         {label}
       </label>
       <div className="relative">
@@ -29,13 +30,13 @@ export function PasswordField({
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
           required
-          className="w-full rounded-lg border border-zinc-300 px-3 py-2 pr-16 text-zinc-900 focus:border-zinc-900 focus:outline-none"
+          className={`${inputClass} pr-16`}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute inset-y-0 right-0 px-3 text-sm text-zinc-500 hover:text-zinc-900"
+          className="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-brand"
         >
           {visible ? "Hide" : "Show"}
         </button>

@@ -18,8 +18,11 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // The emulator reaches the computer it runs on at 10.0.2.2.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000\"")
+        // The emulator normally reaches the computer it runs on at 10.0.2.2.
+        // That bridge was timing out, so the app uses localhost instead, forwarded to the
+        // Mac with: adb reverse tcp:3000 tcp:3000  (run again after each emulator restart).
+        // To go back, use "\"http://10.0.2.2:3000\"".
+        buildConfigField("String", "API_BASE_URL", "\"http://localhost:3000\"")
     }
 
     buildTypes {
@@ -54,4 +57,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.okhttp)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

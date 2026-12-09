@@ -3,7 +3,7 @@
 import { signInWithEmailAndPassword } from "firebase/auth";
 import Link from "next/link";
 import { useState } from "react";
-import { AuthCard } from "@/components/AuthCard";
+import { AuthCard, inputClass, linkClass, primaryButtonClass } from "@/components/AuthCard";
 import { PasswordField } from "@/components/PasswordField";
 import { RouteGuard, Spinner } from "@/components/RouteGuard";
 import { authErrorMessage } from "@/lib/auth-errors";
@@ -17,6 +17,10 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -30,10 +34,21 @@ export default function LoginPage() {
 
   return (
     <RouteGuard require="signed-out">
-      <AuthCard title="Log in">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      <AuthCard
+        title="Log in"
+        subtitle="Your notes, on every device."
+        footer={
+          <>
+            No account yet?{" "}
+            <Link href="/register" className={linkClass}>
+              Create one
+            </Link>
+          </>
+        }
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-zinc-700">
+            <label htmlFor="email" className="mb-2 block text-sm font-semibold text-zinc-800">
               Email
             </label>
             <input
@@ -43,7 +58,7 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               required
-              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className={inputClass}
             />
           </div>
           <PasswordField
@@ -60,19 +75,13 @@ export default function LoginPage() {
           )}
           <button
             type="submit"
-            disabled={submitting || !email || !password}
-            className="flex items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2 font-medium text-white disabled:opacity-50"
+            disabled={submitting}
+            className={primaryButtonClass}
           >
             {submitting && <Spinner className="h-4 w-4" />}
             {submitting ? "Logging in…" : "Log in"}
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-zinc-600">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium text-zinc-900 underline">
-            Create one
-          </Link>
-        </p>
       </AuthCard>
     </RouteGuard>
   );
