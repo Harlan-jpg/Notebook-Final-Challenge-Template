@@ -1,32 +1,22 @@
-//
-//  NotebookiOSApp.swift
-//  NotebookiOS
-//
-//  Created by Morgan Pritchard on 11/29/26.
-//
-
-import SwiftUI
+import FirebaseCore
 import SwiftData
+import SwiftUI
 
 @main
 struct NotebookiOSApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    @State private var session: AuthSession
 
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    init() {
+        // Reads GoogleService-Info.plist (added to the NotebookiOS target).
+        FirebaseApp.configure()
+        _session = State(initialValue: AuthSession())
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(session)
         }
-        .modelContainer(sharedModelContainer)
+        .modelContainer(for: Item.self)
     }
 }

@@ -1,61 +1,23 @@
-//
-//  ContentView.swift
-//  NotebookiOS
-//
-//  Created by Morgan Pritchard on 11/29/26.
-//
-
 import SwiftUI
-import SwiftData
+import FirebaseAuth
 
+/// Shows Home when signed in, otherwise Login/Register. Firebase keeps the
+/// session in the keychain, so a signed-in user stays signed in after relaunch.
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Environment(AuthSession.self) private var session
+    @State private var showRegister = false
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
-        }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
+        Group {
+            if let user = session.user {
+                HomeView(user: user)
+            } else if showRegister {
+                RegisterView(onBackToLogin: { showRegister = false })
+            } else {
+                LoginView(onCreateAccount: { showRegister = true })
             }
         }
+        .animation(.default, value: session.user?.uid)
+        .animation(.default, value: showRegister)
     }
-}
-
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
